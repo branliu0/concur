@@ -100,7 +100,8 @@ GitHub workflow runs it before publishing.
    `--oversize 2up` turns it off.
 4. **Check it's legible.** Read the size the text is set in (the commonest
    size is the body; the smallest size with a real share of the characters is
-   the footnotes) and work out what it comes out at once shrunk, which is
+   the footnotes; runs of capitals alone are not counted, since faked small
+   caps come in a smaller size of their own) and work out what it comes out at once shrunk, which is
    reported as `text 11 pt → 8.9 pt, footnotes 9 pt → 7.3 pt`. If the smallest
    print would come out under 7 pt, the file is skipped: 1-up would read
    better. `--force` makes it anyway, with a warning, and `--min-size` moves

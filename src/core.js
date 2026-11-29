@@ -252,9 +252,12 @@ async function stampBoxes(doc, sample) {
 // How big the text is, in points: { body, notes } or null if there is none to
 // read.  Every run's size is counted once per character, so the body is the
 // size most of the text is set in and the notes are the smallest size that
-// carries a real share of it (footnote numbers and small-caps headings are too
-// few characters to count).  Stamps and the slug are left out, being small
-// print of their own on every page.
+// carries a real share of it (footnote numbers are too few characters to
+// count).  Stamps and the slug are left out, being small print of their own on
+// every page.  So are runs with capitals and no lower case: small caps are
+// often faked with capitals set smaller ("F" at 9pt, then "EDERALIST" at 7pt),
+// and notes that cite many books and journals hold enough of them to pass for a
+// size of their own.
 async function textSizes(doc, pageNums, stamps, slug) {
   const hist = new Map();
   let total = 0;
@@ -264,8 +267,9 @@ async function textSizes(doc, pageNums, stamps, slug) {
     const tc = await page.getTextContent();
     const boxes = [...(stamps.get(n) || []), ...(slug?.boxes.has(n) ? [slug.boxes.get(n)] : [])];
     for (const it of tc.items) {
-      const chars = (it.str || '').replace(/\s/g, '').length;
-      if (!chars) continue;
+      const str = it.str || '';
+      const chars = str.replace(/\s/g, '').length;
+      if (!chars || (/\p{Lu}/u.test(str) && !/\p{Ll}/u.test(str))) continue;
       const t = mul(vp.transform, it.transform);
       const size = Math.hypot(t[0], t[1]);
       if (!(size >= 3)) continue;
