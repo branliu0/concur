@@ -68,6 +68,13 @@ GitHub workflow runs it before publishing.
    top of the first page. A band at the top or bottom holding nothing but
    rules is left out too, since a rule has nothing to read in it.
 
+   Yale Law Journal opens each piece with pages headed by a dark banner that
+   runs almost the whole width of the page. A block like that at the top of a
+   page (at least 85% as wide, and no more than 40% as tall) is treated as
+   background: only the light lettering in it is measured, so those pages are
+   cropped and paired like the rest, trimming the edges of the banner.
+   `--keep-edges` turns this off too.
+
    A typesetter's proof has the opposite problem: crop marks and a slug line
    out at the very edges of an oversized sheet. The file says where the real
    page ends (its trim box), and anything outside that is ignored.

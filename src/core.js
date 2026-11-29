@@ -367,6 +367,39 @@ function onlyRules(ink, r0, r1) {
   return any;
 }
 
+// Turn a dark banner across the top of the page inside out, if there is one.
+//
+// Yale Law Journal opens each piece with pages headed by a near-black block
+// running almost from one edge of the page to the other, with its name or crest
+// reversed out of it.  Measured as ink, the block makes those pages look far
+// wider than the article.  It is only background: what is there to read is the
+// light lettering, so within the block that is what counts as ink, and the
+// rest of the block can be cut like any other margin.  A banner is a run of
+// mostly dark rows at least 85% of the page wide, starting in the top quarter,
+// and between a tenth and 40% of the page tall - short of that last it is a
+// dark page, not a banner.  Edits ink in place; returns whether it found one.
+function invertBanner(ink) {
+  const dark = [], ends = [];
+  for (let y = 0; y < ink.ph; y++) {
+    const row = ink.data.subarray(y * ink.pw, (y + 1) * ink.pw);
+    const first = row.indexOf(1), last = row.lastIndexOf(1);
+    let filled = 0;
+    for (let x = first; first >= 0 && x <= last; x++) filled += row[x];
+    ends.push([first, last]);
+    dark.push(first >= 0 && last - first + 1 >= 0.85 * ink.pw && filled >= 0.7 * (last - first + 1));
+  }
+  const run = runsOf(dark).find(([a, b]) => a < ink.ph / 4
+    && b - a + 1 >= ink.ph / 10 && b - a + 1 <= 0.4 * ink.ph);
+  if (!run) return false;
+  for (let y = run[0]; y <= run[1]; y++) {
+    const row = ink.data.subarray(y * ink.pw, (y + 1) * ink.pw);
+    // a couple of pixels in from each end, where the block's own edge is soft
+    const [first, last] = ends[y];
+    for (let x = 0; x < ink.pw; x++) row[x] = x >= first + 2 && x <= last - 2 ? 1 - row[x] : 0;
+  }
+  return true;
+}
+
 // Blank out a download stamp standing in the margin, if there is one.
 //
 // Publishers stamp every page: OUP runs a line of rotated text down the side
@@ -445,6 +478,7 @@ function stripStamps(ink, W, H, maxW = 14.0, maxH = 26.0, minGap = 6.0, widerBy 
 async function measure(doc, env, sizes, { sample, dpi, stripEdges, only, stamps, slug, marks, log }) {
   const boxes = new Map();
   let stamped = 0, pages = 0, found = 0;
+  const banners = [];
   for (let n = 1; n <= Math.min(sample, doc.numPages); n++) {
     if (!only.has(n)) continue;
     const [W, H] = sizes[n - 1];
@@ -482,6 +516,7 @@ async function measure(doc, env, sizes, { sample, dpi, stripEdges, only, stamps,
       blank(ink, Math.floor((x0 - 1) / W * pw), Math.floor((y0 - 1) / H * ph),
         Math.floor((x1 + 1) / W * pw), Math.floor((y1 + 1) / H * ph));
     }
+    if (stripEdges && invertBanner(ink)) banners.push(n);
     // A speck of dust on the platen is one dark pixel in a row that a line of
     // text fills fifty of, but a bounding box has to enclose it all the same -
     // and a single speck near the edge of the sheet swallows that whole margin.
@@ -518,6 +553,12 @@ async function measure(doc, env, sizes, { sample, dpi, stripEdges, only, stamps,
     if (stamped) how.push(`${stamped} by shape`);
     log(`ignored download stamps on ${Math.max(found, stamped)} of ${pages} pages `
       + `(${how.join(', ')}; --keep-edges to count them)`);
+  }
+  if (banners.length) {
+    const n = banners.length;
+    const more = n > 6 ? ` and ${n - 6} more` : '';
+    log(`cutting into the dark banner on page${plural(n, '', 's')} `
+      + `${banners.slice(0, 6).join(', ')}${more} (--keep-edges to count ${plural(n, 'it', 'them')})`);
   }
   return boxes.size ? boxes : null;
 }
@@ -746,9 +787,9 @@ async function run(bytes, a, pdfjsDoc, env, log) {
       marg = { 1: [0, 0, 0, 0], 0: [0, 0, 0, 0] };
     } else {
       raw = measured;
-      // A journal's front matter (Yale Law Journal's abstract and contents,
-      // say) sets the text across the full page while the article itself
-      // runs in a narrow block.  Two-upping both means sizing everything to
+      // A journal's front matter (an abstract, a table of contents) can set
+      // the text across the full page while the article itself runs in a
+      // narrow block.  Two-upping both means sizing everything to
       // the widest, so pages whose block is much bigger than the rest are
       // measured out and printed one to a sheet at full size instead.
       let wide = new Set();
