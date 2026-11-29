@@ -253,12 +253,12 @@ async function stampBoxes(doc, sample) {
 // read.  Every run's size is counted once per character, so the body is the
 // size most of the text is set in and the notes are the smallest size that
 // carries a real share of it (footnote numbers are too few characters to
-// count).  Stamps and the slug are left out, being small print of their own on
-// every page.  So are runs with capitals and no lower case: small caps are
-// often faked with capitals set smaller ("F" at 9pt, then "EDERALIST" at 7pt),
-// and notes that cite many books and journals hold enough of them to pass for a
-// size of their own.
-async function textSizes(doc, pageNums, stamps, slug) {
+// count).  Stamps, the slug and anything outside the trim box are left out,
+// being small print of their own on every page.  So are runs with capitals and
+// no lower case: small caps are often faked with capitals set smaller ("F" at
+// 9pt, then "EDERALIST" at 7pt), and notes that cite many books and journals
+// hold enough of them to pass for a size of their own.
+async function textSizes(doc, pageNums, stamps, slug, marks) {
   const hist = new Map();
   let total = 0;
   for (const n of pageNums) {
@@ -275,6 +275,10 @@ async function textSizes(doc, pageNums, stamps, slug) {
       if (!(size >= 3)) continue;
       const x = t[4] + (t[0] / size) * it.width / 2, y = t[5] + (t[1] / size) * it.width / 2;
       if (boxes.some(([x0, y0, x1, y1]) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1)) continue;
+      if (marks[n - 1]) {
+        const [l, b, r, top] = marks[n - 1];
+        if (x < l || x > vp.width - r || y < top || y > vp.height - b) continue;
+      }
       const key = Math.round(size * 2) / 2;
       hist.set(key, (hist.get(key) || 0) + chars);
       total += chars;
@@ -864,7 +868,8 @@ async function run(bytes, a, pdfjsDoc, env, log) {
   let fonts = null;
   try {
     const found = await textSizes(await pdfjsDoc(),
-      paired.map((i) => i + 1).filter((n) => n <= a.sample), stamps, slug);
+      paired.map((i) => i + 1).filter((n) => n <= a.sample), stamps, slug,
+      a.keepEdges ? [] : marks);
     if (found) {
       const at = (before) => ({ before, after: before * size });
       fonts = { body: at(found.body), notes: found.notes && at(found.notes) };
